@@ -145,7 +145,7 @@ def run_unified_scan(raw_url: str) -> dict:
     report = {
         "url": url,
         "modules": {},
-        "overall_status": "Review required",
+        "overall_status": "Potential Issue Detected",
         "disclaimer": (
             "Automated results are indicators, not a guarantee of safety. "
             "Only scan websites you own or are explicitly authorized to assess."
@@ -197,6 +197,6 @@ def run_unified_scan(raw_url: str) -> dict:
     elif link.get("risk_level") in {"HIGH", "CRITICAL"}:
         report["overall_status"] = "High risk"
     else:
-        report["overall_status"] = "Review findings"
+        report["overall_status"] = "Potential Issues Detected"
 
     return report
