@@ -27,6 +27,13 @@
             <p class="unified-result-url"><strong>Scanned URL:</strong> {{ report.url }}</p>
             <p class="unified-overall-status"><strong>Overall assessment:</strong> {{ report.overall_status }}</p>
 
+            {% if report_token %}
+                <form action="/unified-scan-report" method="post" class="unified-pdf-download-form">
+                    <input type="hidden" name="report_token" value="{{ report_token }}">
+                    <button type="submit" class="unified-pdf-download-button">Download PDF Report</button>
+                </form>
+            {% endif %}
+
             {% macro render_value(value) %}
                 {% if value is mapping %}
                     {% for key, item in value.items() %}
