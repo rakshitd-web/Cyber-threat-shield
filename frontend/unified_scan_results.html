@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unified Scan Results | Cyber Threatshield</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="site-header">
+    <img src="/static/logo.png" alt="Logo" class="logo">
+    <h1 class="site-name">Cyber Threatshield</h1>
+    <div class="header-actions">
+        <div class="home-btn"><a href="/home"><button type="button">Home</button></a></div>
+        <div class="logout-btn"><a href="/logout"><button type="button">Logout</button></a></div>
+    </div>
+</div>
+
+<main class="unified-page-container">
+    <section class="unified-scan-results" aria-live="polite">
+        {% if error %}
+            <h2 class="unified-results-heading">Unified Scan Failed</h2>
+            <p class="unified-module-error">{{ error }}</p>
+            <p><a href="/unified-scanner">Return to Unified Scanner</a></p>
+        {% elif report %}
+            <h2 class="unified-results-heading">Unified Scan Report</h2>
+            <p class="unified-result-url"><strong>Scanned URL:</strong> {{ report.url }}</p>
+            <p class="unified-overall-status"><strong>Overall assessment:</strong> {{ report.overall_status }}</p>
+
+            {% macro render_value(value) %}
+                {% if value is mapping %}
+                    {% for key, item in value.items() %}
+                        {% if item is not none and item != '' %}
+                            {% if item is mapping or (item is sequence and item is not string) %}
+                                <details class="unified-detail">
+                                    <summary>{{ key.replace('_', ' ') | title }}</summary>
+                                    {{ render_value(item) }}
+                                </details>
+                            {% else %}
+                                <div class="unified-detail-row">
+                                    <strong>{{ key.replace('_', ' ') | title }}:</strong>
+                                    <span>{{ item }}</span>
+                                </div>
+                            {% endif %}
+                        {% endif %}
+                    {% endfor %}
+                {% elif value is sequence and value is not string %}
+                    <ul class="unified-value-list">
+                        {% for item in value %}
+                            <li>
+                                {% if item is mapping or (item is sequence and item is not string) %}
+                                    {{ render_value(item) }}
+                                {% else %}
+                                    {{ item }}
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="unified-value">{{ value }}</p>
+                {% endif %}
+            {% endmacro %}
+
+            {% set module_labels = {
+                'phishing_detection': 'Phishing Detection',
+                'link_scanner': 'Link Scanner',
+                'vulnerability_detection': 'Vulnerability Detection'
+            } %}
+            {% for module_key, module_label in module_labels.items() %}
+                <section class="unified-module-result">
+                    <h3>{{ module_label }}</h3>
+                    {% if report.modules.get(module_key) %}
+                        {{ render_value(report.modules[module_key]) }}
+                    {% else %}
+                        <p>No result was returned by this module.</p>
+                    {% endif %}
+                </section>
+            {% endfor %}
+
+            {% if report.disclaimer %}
+                <p class="unified-scan-disclaimer">{{ report.disclaimer }}</p>
+            {% endif %}
+            <p><a href="/unified-scanner">Scan another website</a></p>
+        {% endif %}
+    </section>
+</main>
+</body>
+</html>
