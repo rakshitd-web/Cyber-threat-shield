@@ -315,7 +315,7 @@ def check_robots_txt(domain):
         try:
             r = requests.get(f"https://{domain}{path}", timeout=5, verify=False)
             if r.status_code == 200:
-                results.append({"status": "warning", "text": f"{path} is publicly accessible — may expose sensitive paths"})
+                results.append({"status": "info", "text": f"{path} is publicly accessible — may expose sensitive paths"})
                 if "Disallow" in r.text:
                     disallowed = [line.split(": ")[1].strip() for line in r.text.splitlines() if line.startswith("Disallow")]
                     for d in disallowed[:5]:
@@ -373,8 +373,37 @@ def run_scan(url: str, checks: list):
 
     try:
         response = requests.get(url, timeout=8, verify=False)
-    except Exception as e:
-        raise ValueError(f"Could not reach the URL: {str(e)}")
+
+    except requests.exceptions.ConnectionError as e:
+        error_message = str(e)
+
+        if "NameResolutionError" in error_message or "Failed to resolve" in error_message:
+            raise ValueError(
+                "Website not found. The domain name could not be resolved. "
+                "Please check the URL and make sure the domain name is correct."
+            )
+
+        raise ValueError(
+            "Unable to connect to the website. The server may be unavailable "
+            "or refusing connections. Please try again later."
+        )
+
+    except requests.exceptions.Timeout:
+        raise ValueError(
+            "Connection timed out. The website took too long to respond. "
+            "Please try again later."
+        )
+
+    except requests.exceptions.InvalidURL:
+        raise ValueError(
+            "Invalid URL format. Please enter a valid website address."
+        )
+
+    except requests.exceptions.RequestException:
+        raise ValueError(
+            "Unable to access the website due to a network error. "
+            "Please verify the URL and try again."
+        )
 
     scan_results = {}
 
@@ -425,7 +454,8 @@ SEVERITY_RANK = {
     "High": 3,
     "Medium": 2,
     "Low": 1,
-    "Info": 0,
+    "Safe": 0,
+    "N/A": 0,
 }
 
 FINDING_METADATA = {
@@ -551,7 +581,7 @@ FINDING_METADATA = {
 
     # Domain / DNS / email
     "newly registered": {
-        "severity": "Info",
+        "severity": "N/A",
         "description": "The domain was registered recently.",
         "attack": "Domain age alone is not a vulnerability. Newly registered domains can, however, receive additional scrutiny because attackers sometimes use short-lived infrastructure.",
         "fix": "No direct remediation is required. Treat domain age as contextual information rather than proof of compromise."
@@ -619,7 +649,7 @@ FINDING_METADATA = {
         "fix": "Inventory all subdomains, remove unused hosts, and ensure development or administrative environments are access-controlled."
     },
     "publicly accessible — may expose sensitive paths": {
-        "severity": "Info",
+        "severity": "N/A",
         "description": "robots.txt or sitemap.xml is publicly accessible.",
         "attack": "These files are normally public, but robots.txt can reveal paths that administrators intended search engines not to crawl.",
         "fix": "Do not place secrets in robots.txt or sitemap.xml. Protect sensitive resources using authentication and authorization rather than robots.txt."
@@ -653,10 +683,10 @@ def _metadata_for(text: str, status: str) -> dict:
         if key in text:
             return metadata
 
-    # Safe/info messages do not require vulnerability remediation details.
+    # Safe and N/A results do not require vulnerability remediation details.
     if status == "safe":
         return {
-            "severity": "Info",
+            "severity": "Safe",
             "description": "No security weakness was detected by this check.",
             "attack": "No attack scenario is indicated by this finding.",
             "fix": "No remediation is required based on this result."
@@ -664,10 +694,10 @@ def _metadata_for(text: str, status: str) -> dict:
 
     if status == "info":
         return {
-            "severity": "Info",
-            "description": "Informational result from the security scan.",
+            "severity": "N/A",
+            "description": "This check was not applicable or could not provide a security assessment.",
             "attack": "This result is not by itself evidence of a vulnerability.",
-            "fix": "Review the result in the context of the application's security requirements."
+            "fix": "No direct remediation is assigned. Review the finding text to understand why the check was not applicable or conclusive."
         }
 
     if status == "warning":
@@ -714,7 +744,7 @@ def get_severity_summary(scan_results: dict) -> dict:
 
     for results in scan_results.values():
         for result in results:
-            severity = result.get("severity", "Info")
+            severity = result.get("severity", "N/A")
             summary[severity] = summary.get(severity, 0) + 1
 
     return summary
@@ -749,7 +779,8 @@ def generate_txt_report(url: str, scan_results: dict) -> str:
         f"High     : {summary.get('High', 0)}",
         f"Medium   : {summary.get('Medium', 0)}",
         f"Low      : {summary.get('Low', 0)}",
-        f"Info     : {summary.get('Info', 0)}",
+        f"Safe     : {summary.get('Safe', 0)}",
+        f"N/A      : {summary.get('N/A', 0)}",
         "",
     ])
 
@@ -760,7 +791,7 @@ def generate_txt_report(url: str, scan_results: dict) -> str:
         ])
 
         for result in results:
-            severity = result.get("severity", "Info")
+            severity = result.get("severity", "N/A")
 
             lines.extend([
                 f"[ {severity.upper()} ] {result['text']}",
