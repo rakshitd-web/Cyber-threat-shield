@@ -19,6 +19,7 @@ import bcrypt
 
 from routers import fraud, vulnerability, hardware, link_scan, unified_scan
 from services.ml_model import predict
+from services.unified_scan_service import run_unified_scan
 from database.db import init_db, create_user, get_user
 
 app = FastAPI(title="CyberThreat Shield")
@@ -138,6 +139,41 @@ def unified_scanner_page(request: Request, session: str = Cookie(default=None)):
     if not session or not verify_session(session):
         return RedirectResponse(url="/", status_code=303)
     return templates.TemplateResponse(request, "unified_scanner.html")
+
+
+@app.post("/unified-scan-results", response_class=HTMLResponse)
+def unified_scan_results(
+    request: Request,
+    url: str = Form(...),
+    session: str = Cookie(default=None),
+):
+    if not session or not verify_session(session):
+        return RedirectResponse(url="/", status_code=303)
+
+    try:
+        report = run_unified_scan(url)
+        return templates.TemplateResponse(
+            request,
+            "unified_scan_results.html",
+            {"report": report, "error": None},
+        )
+    except ValueError as exc:
+        return templates.TemplateResponse(
+            request,
+            "unified_scan_results.html",
+            {"report": None, "error": str(exc)},
+            status_code=400,
+        )
+    except Exception as exc:
+        return templates.TemplateResponse(
+            request,
+            "unified_scan_results.html",
+            {
+                "report": None,
+                "error": f"The unified scan could not be completed: {exc}",
+            },
+            status_code=500,
+        )
 
 
 @app.get("/scanner", response_class=HTMLResponse)
